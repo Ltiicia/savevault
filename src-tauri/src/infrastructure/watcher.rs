@@ -3,9 +3,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use notify::{Config, Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+use tauri::async_runtime::JoinHandle;
 use tauri::AppHandle;
 use tokio::sync::mpsc;
-use tokio::task::JoinHandle;
 
 use crate::application::service::execute_sync_game;
 use crate::application::state::AppState;

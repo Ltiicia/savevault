@@ -1,7 +1,12 @@
 # Arquitetura do SaveVault
 
 ## Visão Geral
-O **SaveVault** é um aplicativo desktop nativo para Linux construído com **Tauri v2** (Rust no core, React + TypeScript + Tailwind CSS v4 no frontend), seguindo **Clean Architecture** e princípios **SOLID**.
+O **SaveVault** é um aplicativo desktop nativo para Linux construído com **Tauri v2** (Rust no core, **Next.js App Router** com Static Export + TypeScript + Tailwind CSS v4 via `@tailwindcss/postcss` no frontend), seguindo **Clean Architecture** e princípios **SOLID**.
+
+## Camada de Frontend (`src/`)
+- **Next.js App Router (`output: 'export'`):** Gera artefatos estáticos puros na pasta `out/` consumidos pelo `frontendDist` do Tauri v2 sem exigir servidor Node.js em produção.
+- **Fronteira Client-Side (`"use client"`):** `src/app/layout.tsx` mantém o tema escuro e os metadados no shell da página, enquanto `src/app/page.tsx` e os hooks/serviços executam no cliente para comunicação IPC via `@tauri-apps/api/core` (`invoke`).
+- **Estilização:** Tailwind CSS v4 exclusivo via tokens `@theme` em `src/app/globals.css`.
 
 ## Camadas do Backend (`src-tauri/src/`)
 1. **Domain (`domain/models.rs`)**

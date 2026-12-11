@@ -5,9 +5,9 @@
   "identifier": "io.github.savevault.app",
   "build": {
     "beforeDevCommand": "npm run dev",
-    "devUrl": "http://localhost:1420",
+    "devUrl": "http://localhost:3000",
     "beforeBuildCommand": "npm run build",
-    "frontendDist": "../dist"
+    "frontendDist": "../out"
   },
   "app": {
     "windows": [
@@ -27,7 +27,7 @@
         "enable": true,
         "scope": ["$HOME/**", "/run/media/**", "/mnt/**"]
       },
-      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost https://shared.akamai.steamstatic.com https: data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost https://shared.akamai.steamstatic.com https: data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost"
     }
   },
   "bundle": {

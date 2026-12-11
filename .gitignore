@@ -2,6 +2,7 @@ node_modules/
 .next/
 out/
 next-env.d.ts
+tsconfig.tsbuildinfo
 dist/
 dist-ssr/
 src-tauri/target/

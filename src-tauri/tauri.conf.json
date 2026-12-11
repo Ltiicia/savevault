@@ -25,7 +25,15 @@
     "security": {
       "assetProtocol": {
         "enable": true,
-        "scope": ["$HOME/**", "/run/media/**", "/mnt/**"]
+        "scope": {
+          "allow": ["$HOME/**", "/run/media/**", "/mnt/**"],
+          "deny": [
+            "$HOME/.ssh/**",
+            "$HOME/.gnupg/**",
+            "$HOME/.config/**"
+          ],
+          "requireLiteralLeadingDot": true
+        }
       },
       "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost https://shared.akamai.steamstatic.com https: data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost"
     }

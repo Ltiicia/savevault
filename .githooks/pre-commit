@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+forbidden_file_regex='(^|/)rclone\.conf$|\.pem$|\.key$|\.p12$|\.pfx$|\.jks$|(^|/)id_(rsa|ed25519)(\.|$)|client_secret.*\.json$|credentials.*\.json$|.*oauth.*\.json$|.*token.*\.json$|(^|/)\.secrets$|(^|/)\.env($|\.)'
+forbidden_secret_regex='(client_secret|access_token|refresh_token|BEGIN [A-Z ]*PRIVATE KEY|AIza[0-9A-Za-z_-]{35}|ghp_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]+|ya29\.[0-9A-Za-z_-]+|rclone\.conf|/home/letig)'
+
+staged_files="$(git diff --cached --name-only --diff-filter=ACM)"
+if [ -z "${staged_files}" ]; then
+  exit 0
+fi
+
+violation_found=0
+
+while IFS= read -r staged_file; do
+  if [ -z "${staged_file}" ]; then
+    continue
+  fi
+
+  if echo "${staged_file}" | grep -qE "${forbidden_file_regex}" && ! echo "${staged_file}" | grep -qE '(^|/)\.env\.example$'; then
+    echo "BLOCKED: Sensitive file staged for commit: ${staged_file}" >&2
+    violation_found=1
+  fi
+
+  if [ "${staged_file}" = ".gitignore" ] || [ "${staged_file}" = ".githooks/pre-commit" ]; then
+    continue
+  fi
+
+  added_lines="$(git diff --cached -U0 -- "${staged_file}" | grep -E '^\+' | grep -vE '^\+\+\+' || true)"
+  if [ -n "${added_lines}" ] && echo "${added_lines}" | grep -qiE "${forbidden_secret_regex}"; then
+    echo "BLOCKED: Potential secret or hardcoded local path detected in ${staged_file}" >&2
+    violation_found=1
+  fi
+done <<< "${staged_files}"
+
+if [ "${violation_found}" -ne 0 ]; then
+  echo "Commit aborted by SaveVault pre-commit security hook." >&2
+  exit 1
+fi
+
+exit 0

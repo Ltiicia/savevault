@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+@theme {
+  --color-vault-canvas: #07080a;
+  --color-vault-surface: #0d0d0d;
+  --color-vault-card: #121212;
+  --color-vault-elevated: #18191a;
+  --color-vault-border: #242728;
+  --color-vault-border-strong: #343739;
+  --color-vault-ink: #f4f4f6;
+  --color-vault-body: #cdcdcd;
+  --color-vault-muted: #9c9c9d;
+  --color-vault-subtle: #6a6b6c;
+  --color-status-synced: #59d499;
+  --color-status-pending: #ffc533;
+  --color-status-cloud: #57c1ff;
+  --color-status-untracked: #9c9c9d;
+  --color-status-error: #ff6161;
+  --font-sans: "Inter", "Adwaita Sans", "Cantarell", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Adwaita Mono", "Fira Code", ui-monospace, monospace;
+}

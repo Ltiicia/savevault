@@ -6,14 +6,26 @@ export function cn(...inputs: ClassValue[]): string {
 }
 
 export function formatShortPath(rawPath: string): string {
-  const normalized = rawPath.replace(/^\/home\/[^/]+/, "~");
-  const segments = normalized.split("/").filter(Boolean);
+  const isWindowsPath = /^[A-Za-z]:[\\/]/.test(rawPath) || rawPath.includes("\\");
+  const normalized = isWindowsPath
+    ? rawPath.replace(/^[A-Za-z]:\\Users\\[^\\]+/i, "~")
+    : rawPath.replace(/^\/home\/[^/]+/, "~");
+  const separator = isWindowsPath ? "\\" : "/";
+  const segments = normalized.split(/[/\\]+/).filter(Boolean);
+
   if (segments.length <= 4) {
     return normalized;
   }
+
+  if (isWindowsPath && !normalized.startsWith("~")) {
+    const drive = segments[0];
+    const tail = segments.slice(-2).join(separator);
+    return `${drive}${separator}…${separator}${tail}`;
+  }
+
   const prefix = normalized.startsWith("~") ? "~" : "";
-  const tail = segments.slice(-3).join("/");
-  return `${prefix}/…/${tail}`;
+  const tail = segments.slice(-3).join(separator);
+  return `${prefix}${separator}…${separator}${tail}`;
 }
 
 export function formatTimestamp(isoDate: string | null): string {

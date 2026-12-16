@@ -79,9 +79,20 @@ fn build_remote_backup_slot_path(
     format!("{normalized_base}/_historico/{remote_folder_name}/{timestamp_label}/path_{path_index}")
 }
 
+#[cfg(target_os = "windows")]
+fn configure_background_command(command: &mut Command) {
+    command.creation_flags(0x08000000);
+}
+
+#[cfg(not(target_os = "windows"))]
+fn configure_background_command(_command: &mut Command) {}
+
 async fn run_rclone(arguments: &[String]) -> Result<(bool, String, String), String> {
-    let output = Command::new("rclone")
-        .args(arguments)
+    let mut command = Command::new("rclone");
+    command.args(arguments);
+    configure_background_command(&mut command);
+
+    let output = command
         .output()
         .await
         .map_err(|error| format!("Failed to spawn rclone: {error}"))?;
@@ -502,10 +513,14 @@ async fn run_rclone_streaming<F>(
 where
     F: FnMut(RcloneStatsBlock),
 {
-    let mut child = Command::new("rclone")
+    let mut command = Command::new("rclone");
+    command
         .args(arguments)
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        .stderr(Stdio::piped());
+    configure_background_command(&mut command);
+
+    let mut child = command
         .spawn()
         .map_err(|error| format!("Failed to spawn rclone: {error}"))?;
 

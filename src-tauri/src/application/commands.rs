@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::process::Command as StdCommand;
 
 use tauri::{AppHandle, State};
+use tauri_plugin_opener::OpenerExt;
 
 use crate::application::service::{
     emit_state_changed, execute_check_all_games, execute_check_game, execute_restore_game,
@@ -24,9 +24,11 @@ fn normalize_save_paths(raw_paths: &[String]) -> Vec<String> {
         if trimmed.is_empty() {
             continue;
         }
-        let cleaned = trimmed.trim_end_matches('/').to_string();
+        let cleaned = trimmed.trim_end_matches(['/', '\\']).to_string();
         let final_path = if cleaned.is_empty() {
             "/".to_string()
+        } else if cleaned.len() == 2 && cleaned.ends_with(':') {
+            format!("{cleaned}\\")
         } else {
             cleaned
         };
@@ -337,7 +339,10 @@ pub async fn restore_game(
 }
 
 #[tauri::command]
-pub async fn open_local_folder(path: String) -> Result<ApiResponse<bool>, String> {
+pub async fn open_local_folder(
+    app_handle: AppHandle,
+    path: String,
+) -> Result<ApiResponse<bool>, String> {
     let target_path = Path::new(&path);
     if !target_path.exists() || !target_path.is_dir() {
         return Ok(ApiResponse::err(format!(
@@ -345,10 +350,10 @@ pub async fn open_local_folder(path: String) -> Result<ApiResponse<bool>, String
         )));
     }
 
-    match StdCommand::new("xdg-open").arg(target_path).spawn() {
-        Ok(_) => Ok(ApiResponse::ok(true)),
+    match app_handle.opener().open_path(&path, None::<&str>) {
+        Ok(()) => Ok(ApiResponse::ok(true)),
         Err(error) => Ok(ApiResponse::err(format!(
-            "Failed to open directory with xdg-open: {error}"
+            "Failed to open local directory: {error}"
         ))),
     }
 }

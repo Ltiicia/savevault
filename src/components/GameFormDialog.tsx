@@ -226,7 +226,7 @@ export function GameFormDialog({
                     name={`savePath_${pathIndex}`}
                     autoComplete="off"
                     spellCheck={false}
-                    placeholder="/home/usuario/Documentos/Projetos…"
+                    placeholder="/home/usuario/Documentos/Projetos ou C:\Users\usuario\Documents\Projetos…"
                     value={pathValue}
                     onChange={(event) =>
                       handleUpdatePathSlot(pathIndex, event.target.value)

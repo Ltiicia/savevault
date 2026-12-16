@@ -33,11 +33,19 @@ fn collapse_nested_directories(candidates: BTreeSet<String>) -> Vec<String> {
     roots
 }
 
+#[cfg(target_os = "windows")]
+fn configure_background_command(command: &mut Command) {
+    command.creation_flags(0x08000000);
+}
+
+#[cfg(not(target_os = "windows"))]
+fn configure_background_command(_command: &mut Command) {}
+
 pub async fn scan_ludusavi_games(existing_games: &[GameEntry]) -> LudusaviScanResult {
-    let command_result = Command::new("ludusavi")
-        .args(["backup", "--preview", "--api"])
-        .output()
-        .await;
+    let mut command = Command::new("ludusavi");
+    command.args(["backup", "--preview", "--api"]);
+    configure_background_command(&mut command);
+    let command_result = command.output().await;
 
     let Ok(output) = command_result else {
         return LudusaviScanResult {

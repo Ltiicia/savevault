@@ -208,17 +208,17 @@ export default function SaveVaultPage() {
                 aria-hidden="true"
               />
               <Input
-                aria-label="Filtrar jogos cadastrados"
+                aria-label="Filtrar pastas monitoradas"
                 name="gameSearch"
                 autoComplete="off"
-                placeholder="Filtrar por jogo ou caminho…"
+                placeholder="Filtrar por nome ou caminho…"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 className="pl-9"
               />
             </div>
             <p className="text-xs tabular-nums text-vault-subtle">
-              Exibindo {filteredGames.length} de {config.games.length} jogos
+              Exibindo {filteredGames.length} de {config.games.length} {config.games.length === 1 ? "pasta" : "pastas"}
             </p>
           </div>
         )}
@@ -238,29 +238,29 @@ export default function SaveVaultPage() {
               <ShieldCheck className="h-6 w-6" aria-hidden="true" />
             </div>
             <h2 className="mt-4 text-lg font-semibold tracking-tight text-vault-ink">
-              Nenhum jogo monitorado ainda
+              Nenhuma pasta monitorada ainda
             </h2>
             <p className="mt-1.5 max-w-md text-sm text-vault-muted">
-              Adicione manualmente as pastas de save dos seus jogos ou importe automaticamente via Ludusavi para iniciar os backups no Google Drive.
+              Adicione diretórios locais (projetos, documentos, arquivos de configuração ou saves) para iniciar backups automáticos com histórico na nuvem via rclone.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <Button variant="default" onClick={handleOpenAddModal}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                Adicionar Primeiro Jogo
+                Adicionar Primeira Pasta
               </Button>
               <Button variant="secondary" onClick={() => setLudusaviOpen(true)}>
                 <ScanSearch className="h-4 w-4" aria-hidden="true" />
-                Detectar com Ludusavi
+                Importar via Ludusavi
               </Button>
             </div>
           </section>
         ) : filteredGames.length === 0 ? (
           <div className="rounded-xl border border-vault-border bg-vault-surface p-10 text-center text-sm text-vault-muted">
-            Nenhum jogo corresponde ao filtro atual.
+            Nenhuma pasta corresponde ao filtro atual.
           </div>
         ) : (
           <section
-            aria-label="Jogos monitorados"
+            aria-label="Pastas monitoradas"
             className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
           >
             {filteredGames.map((game) => (
@@ -304,18 +304,18 @@ export default function SaveVaultPage() {
         open={pendingConfirmation !== null}
         title={
           pendingConfirmation?.kind === "restore"
-            ? `Restaurar saves de ${pendingConfirmation.game.name}?`
+            ? `Restaurar arquivos de ${pendingConfirmation.game.name}?`
             : `Remover ${pendingConfirmation?.game.name ?? ""}?`
         }
         description={
           pendingConfirmation?.kind === "restore"
-            ? "Os arquivos locais atuais serão salvos em ~/.local/share/savevault/local-backups antes de baixar a versão do Google Drive."
-            : "O jogo deixará de ser monitorado pelo SaveVault. Seus arquivos locais e backups no Google Drive não serão apagados."
+            ? "Os arquivos locais atuais serão salvos em ~/.local/share/savevault/local-backups antes de baixar a versão mais recente da nuvem."
+            : "Esta pasta deixará de ser monitorada pelo SaveVault. Seus arquivos locais e backups na nuvem não serão apagados."
         }
         confirmLabel={
           pendingConfirmation?.kind === "restore"
             ? "Restaurar da Nuvem"
-            : "Remover Jogo"
+            : "Remover Pasta"
         }
         destructive={pendingConfirmation?.kind === "remove"}
         onOpenChange={(open) => {

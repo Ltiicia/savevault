@@ -218,12 +218,12 @@ async fn run_sync_game_inner(
             send_desktop_notification(
                 app_handle,
                 "SaveVault — Sync concluído",
-                &format!("Saves de {} enviados para o Google Drive.", target_game.name),
+                &format!("Arquivos de {} enviados para a nuvem.", target_game.name),
             );
         } else {
             let reason = report
                 .error_message
-                .unwrap_or_else(|| "Falha ao sincronizar com o Google Drive.".to_string());
+                .unwrap_or_else(|| "Falha ao sincronizar com a nuvem.".to_string());
             send_desktop_notification(
                 app_handle,
                 "SaveVault — Falha no sync automático",

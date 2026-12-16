@@ -229,7 +229,7 @@ export function useSaveVault() {
       try {
         await saveVaultApi.syncGame(game.id);
         await refreshData();
-        showFeedback("success", `Saves de ${game.name} sincronizados com o Drive.`);
+        showFeedback("success", `Arquivos de ${game.name} sincronizados com a nuvem.`);
       } catch (error) {
         await refreshData();
         showFeedback("error", toErrorMessage(error));
@@ -262,7 +262,7 @@ export function useSaveVault() {
         await refreshData();
         showFeedback(
           "success",
-          `Saves de ${game.name} restaurados com backup local de segurança.`,
+          `Arquivos de ${game.name} restaurados com backup local de segurança.`,
         );
       } catch (error) {
         await refreshData();
@@ -295,7 +295,7 @@ export function useSaveVault() {
       await refreshData();
       showFeedback(
         "success",
-        `${imported.length} jogo(s) importado(s) via Ludusavi.`,
+        `${imported.length} perfil(is) importado(s) via Ludusavi.`,
       );
     },
     [refreshData, showFeedback],

@@ -67,7 +67,7 @@ export function HeaderBar({
                   SaveVault
                 </h1>
                 <span className="rounded-md border border-vault-border bg-vault-surface px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-vault-muted">
-                  {totalGames} jogos
+                  {totalGames} {totalGames === 1 ? "pasta" : "pastas"}
                 </span>
               </div>
               <p
@@ -116,7 +116,7 @@ export function HeaderBar({
             onClick={onAddGameClick}
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            Adicionar Jogo
+            Adicionar Pasta
           </Button>
 
           <Button

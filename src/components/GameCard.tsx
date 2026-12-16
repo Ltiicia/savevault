@@ -113,7 +113,7 @@ export function GameCard({
                 {extractInitials(game.name)}
               </span>
               <span className="mt-1 text-[10px] tracking-widest text-vault-subtle uppercase">
-                Save
+                Vault
               </span>
             </div>
           )}
@@ -232,7 +232,7 @@ export function GameCard({
             size="icon"
             disabled={isBusy}
             onClick={() => onRestoreClick(game)}
-            aria-label={`Restaurar saves da nuvem para ${game.name}`}
+            aria-label={`Restaurar arquivos da nuvem para ${game.name}`}
             title="Restaurar da nuvem"
           >
             <CloudDownload className="h-3.5 w-3.5" aria-hidden="true" />
@@ -255,7 +255,7 @@ export function GameCard({
             disabled={isBusy}
             onClick={() => onEditClick(game)}
             aria-label={`Editar ${game.name}`}
-            title="Editar jogo"
+            title="Editar pasta"
           >
             <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
@@ -266,7 +266,7 @@ export function GameCard({
             disabled={isBusy}
             onClick={() => onRemoveClick(game)}
             aria-label={`Remover ${game.name}`}
-            title="Remover jogo"
+            title="Remover pasta"
             className="hover:text-status-error"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

@@ -111,7 +111,7 @@ export function GameFormDialog({
   const handleSearchSteamCover = async () => {
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setFormError("Informe o nome do jogo antes de buscar a capa na Steam.");
+      setFormError("Informe o nome do perfil antes de buscar a capa na Steam.");
       return;
     }
     setFormError(null);
@@ -141,11 +141,11 @@ export function GameFormDialog({
       .filter((pathText) => pathText.length > 0);
 
     if (!trimmedName) {
-      setFormError("O nome do jogo é obrigatório.");
+      setFormError("O nome da pasta ou perfil é obrigatório.");
       return;
     }
     if (validPaths.length === 0) {
-      setFormError("Informe pelo menos um caminho local de save.");
+      setFormError("Informe pelo menos um caminho local.");
       return;
     }
 
@@ -177,10 +177,10 @@ export function GameFormDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {editingGame ? `Editar ${editingGame.name}` : "Adicionar Jogo"}
+            {editingGame ? `Editar ${editingGame.name}` : "Adicionar Pasta"}
           </DialogTitle>
           <DialogDescription>
-            Cadastre uma ou mais pastas locais de save (Wine, Proton compatdata, Hydra ou nativo Linux).
+            Cadastre um perfil com uma ou mais pastas locais (projetos, documentos, configurações ou saves) para sincronização e backup automático em nuvem.
           </DialogDescription>
         </DialogHeader>
 
@@ -190,13 +190,13 @@ export function GameFormDialog({
               htmlFor="game-name-input"
               className="block text-xs font-medium text-vault-body"
             >
-              Nome do jogo
+              Nome da pasta / perfil
             </label>
             <Input
               id="game-name-input"
               name="gameName"
               autoComplete="off"
-              placeholder="Ex.: Elden Ring…"
+              placeholder="Ex.: Documentos, Dotfiles ou Projetos…"
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
@@ -205,7 +205,7 @@ export function GameFormDialog({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-vault-body">
-                Caminhos das pastas de save
+                Caminhos das pastas locais
               </span>
               <Button
                 type="button"
@@ -222,11 +222,11 @@ export function GameFormDialog({
               {savePaths.map((pathValue, pathIndex) => (
                 <div key={`save-path-slot-${pathIndex}`} className="flex items-center gap-2">
                   <Input
-                    aria-label={`Caminho de save ${pathIndex + 1}`}
+                    aria-label={`Caminho local ${pathIndex + 1}`}
                     name={`savePath_${pathIndex}`}
                     autoComplete="off"
                     spellCheck={false}
-                    placeholder="/home/usuario/.local/share/Steam/steamapps/compatdata/…"
+                    placeholder="/home/usuario/Documentos/Projetos…"
                     value={pathValue}
                     onChange={(event) =>
                       handleUpdatePathSlot(pathIndex, event.target.value)
@@ -266,7 +266,7 @@ export function GameFormDialog({
               htmlFor="game-cover-input"
               className="block text-xs font-medium text-vault-body"
             >
-              Capa do jogo (URL ou arquivo local — opcional)
+              Imagem de capa (URL, arquivo local ou Steam — opcional)
             </label>
 
             <div className="flex items-center gap-2">
@@ -352,14 +352,14 @@ export function GameFormDialog({
                 Monitoramento e sync automático
               </label>
               <p className="text-xs text-vault-muted">
-                Envia automaticamente 5s após detectar alterações nos saves.
+                Envia automaticamente 5s após detectar alterações nos arquivos locais.
               </p>
             </div>
             <Switch
               id="game-autosync-switch"
               checked={autoSync}
               onCheckedChange={setAutoSync}
-              aria-label="Ativar sincronização automática para este jogo"
+              aria-label="Ativar sincronização automática para esta pasta"
             />
           </div>
 
@@ -388,7 +388,7 @@ export function GameFormDialog({
                 ? "Salvando…"
                 : editingGame
                   ? "Salvar Alterações"
-                  : "Adicionar Jogo"}
+                  : "Adicionar Pasta"}
             </Button>
           </div>
         </form>

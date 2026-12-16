@@ -21,8 +21,8 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 source "$HOME/.cargo/env"
 ```
 
-## 3. Configuração do `rclone` para Google Drive
-Certifique-se de configurar o remoto com o nome `gdrive`:
+## 3. Configuração do `rclone`
+Configure qualquer remoto compatível com `rclone` (Google Drive, OneDrive, S3, Nextcloud, WebDAV, etc.). Por padrão, o SaveVault utiliza `gdrive:GameSaves`, podendo ser ajustado conforme seu remoto configurado:
 ```bash
 rclone config
 rclone mkdir gdrive:GameSaves
@@ -37,12 +37,15 @@ sudo dnf install -y gnome-shell-extension-appindicator
 Após instalar, faça logout/login no GNOME e habilite a extensão no aplicativo *Extensions*.
 
 ## 5. Ludusavi (Opcional)
-Para descoberta automática de saves (Steam, Proton `compatdata`, Wine, Lutris, Heroic/Hydra), instale o binário `ludusavi` no `PATH` (por exemplo em `~/.local/bin/ludusavi`).
+Caso utilize perfis de jogos e queira importação automática de diretórios locais, instale o binário `ludusavi` no `PATH` (por exemplo em `~/.local/bin/ludusavi`).
 
-## 6. Executar em Desenvolvimento e Gerar Pacotes (`.rpm` / `AppImage`)
+## 6. Executar em Desenvolvimento e Gerar Pacote `.rpm`
 ```bash
 npm install
 npm run tauri dev
-npm run tauri build
+npm run tauri build -- --bundles rpm
 ```
-Os artefatos empacotados serão gerados em `src-tauri/target/release/bundle/rpm/` e `src-tauri/target/release/bundle/appimage/`.
+Para instalar o pacote `.rpm` gerado no Fedora 44:
+```bash
+sudo dnf install ./src-tauri/target/release/bundle/rpm/SaveVault-0.1.0-1.x86_64.rpm
+```

@@ -1,7 +1,7 @@
 [package]
 name = "savevault"
 version = "0.1.0"
-description = "Native Linux game save manager and Google Drive sync utility"
+description = "Local-first desktop folder sync and automated cloud backup manager for Linux"
 authors = ["SaveVault"]
 edition = "2021"
 

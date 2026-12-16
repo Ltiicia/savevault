@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "SaveVault",
-  description: "Native Linux game save manager and Google Drive sync utility",
+  description: "Local-first desktop folder sync and automated cloud backup manager for Linux",
 };
 
 interface RootLayoutProps {

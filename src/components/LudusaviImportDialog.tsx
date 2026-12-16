@@ -102,9 +102,9 @@ export function LudusaviImportDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Importar Jogos via Ludusavi</DialogTitle>
+          <DialogTitle>Importar Perfis de Jogos via Ludusavi</DialogTitle>
           <DialogDescription>
-            Detecção automática de saves em prefixos Steam/Proton, Wine, Lutris e jogos nativos.
+            Recurso opcional para perfis de jogos: detecta automaticamente diretórios de saves instalados no Linux.
           </DialogDescription>
         </DialogHeader>
 
@@ -126,7 +126,7 @@ export function LudusaviImportDialog({
             <div className="rounded-lg border border-vault-border bg-vault-surface p-4 text-sm text-vault-muted">
               <p className="font-medium text-vault-ink">Ludusavi não encontrado no PATH</p>
               <p className="mt-1 text-xs text-vault-muted">
-                Instale o binário <code className="font-mono text-vault-body">ludusavi</code> no sistema para habilitar a descoberta automática, ou adicione seus jogos manualmente.
+                Instale o binário <code className="font-mono text-vault-body">ludusavi</code> no sistema para importar perfis de jogos automaticamente, ou adicione qualquer pasta manualmente.
               </p>
             </div>
           )}

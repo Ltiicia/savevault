@@ -54,7 +54,7 @@ export async function pickLocalDirectory(): Promise<string | null> {
   const selected = await openFileDialog({
     directory: true,
     multiple: false,
-    title: "Selecionar pasta de saves",
+    title: "Selecionar pasta local",
   });
   if (typeof selected === "string" && selected.trim().length > 0) {
     return selected;

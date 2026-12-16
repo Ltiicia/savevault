@@ -4,6 +4,7 @@
 
 **Local-first desktop folder sync & automated cloud backup manager for Linux and Windows built with Tauri v2, Rust, and Next.js.**
 
+[![GitHub Release](https://img.shields.io/github/v/release/Ltiicia/savevault?style=flat-square&color=10b981)](https://github.com/Ltiicia/savevault/releases/latest)
 [![Tauri v2](https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://v2.tauri.app/)
 [![Rust](https://img.shields.io/badge/Rust-2021-DEA584?style=flat-square&logo=rust&logoColor=black)](https://www.rust-lang.org/)
 [![Next.js](https://img.shields.io/badge/Next.js-App%20Router-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
@@ -86,9 +87,22 @@ SavesManager/
 
 ---
 
-## Prerequisites & Installation
+## Installation & Prerequisites
 
-### 1. Install `rclone` and Configure a Remote
+### Quick Download (Pre-built Installers)
+
+Download the latest native installer directly from [**GitHub Releases**](https://github.com/Ltiicia/savevault/releases/latest):
+
+| Platform / Distribution | Installer Asset | Install / Run |
+|---|---|---|
+| **Windows (10 / 11)** | `SaveVault_*_x64-setup.exe` | Run the NSIS setup installer |
+| **Fedora / RHEL / openSUSE** | `SaveVault-*.rpm` | `sudo dnf install ./SaveVault-*.rpm` |
+| **Ubuntu / Debian** | `SaveVault_*.deb` | `sudo apt install ./SaveVault_*.deb` |
+| **Any Linux Distribution** | `SaveVault_*.AppImage` | `chmod +x SaveVault_*.AppImage && ./SaveVault_*.AppImage` |
+
+### Install `rclone` and Configure a Remote
+
+SaveVault uses your local `rclone` configuration to authenticate and transfer files:
 
 - **Fedora:** `sudo dnf install -y rclone`
 - **Ubuntu / Debian:** `sudo apt-get install -y rclone`
@@ -102,15 +116,7 @@ rclone config
 rclone mkdir gdrive:GameSaves
 ```
 
-### 2. Install Pre-Built Releases (Recommended)
-
-Download the installer for your platform from the **Releases** tab:
-- **Universal Linux:** `SaveVault_*.AppImage` (`chmod +x` and run)
-- **Debian / Ubuntu:** `sudo apt install ./SaveVault_*.deb`
-- **Fedora / RHEL:** `sudo dnf install ./SaveVault-*.rpm`
-- **Windows:** `SaveVault_*_x64-setup.exe` (NSIS installer)
-
-### 3. Build from Source
+### Build from Source (For Developers)
 
 See [docs/SETUP.md](docs/SETUP.md) for full OS system dependencies (WebKitGTK, Visual Studio C++ Build Tools, GNOME AppIndicator).
 

@@ -14,16 +14,18 @@ import {
   Upload,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { GameEntry, SyncStatus } from "@/domain/types";
+import type { GameEntry, SyncProgressPayload, SyncStatus } from "@/domain/types";
 import { extractInitials, formatShortPath, formatTimestamp } from "@/lib/utils";
 import { resolveCoverImageSource } from "@/services/api";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 
 interface GameCardProps {
   readonly game: GameEntry;
   readonly isBusy: boolean;
+  readonly activeProgress: SyncProgressPayload | null;
   readonly onSyncClick: (game: GameEntry) => void;
   readonly onCheckClick: (game: GameEntry) => void;
   readonly onRestoreClick: (game: GameEntry) => void;
@@ -70,6 +72,7 @@ const STATUS_MAP: Record<SyncStatus, StatusPresentation> = {
 export function GameCard({
   game,
   isBusy,
+  activeProgress,
   onSyncClick,
   onCheckClick,
   onRestoreClick,
@@ -161,6 +164,25 @@ export function GameCard({
           )}
         </div>
       </div>
+
+      {activeProgress && (
+        <div className="space-y-1.5 border-t border-vault-border/80 bg-vault-surface/40 px-4 py-2.5">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="min-w-0 truncate font-medium text-vault-body">
+              {activeProgress.operation === "RESTORE" ? "Restaurando" : "Sincronizando"}
+              {activeProgress.currentFile ? ` • ${activeProgress.currentFile}` : "…"}
+            </span>
+            <span className="shrink-0 font-mono tabular-nums text-vault-ink">
+              {activeProgress.percentage}% · {activeProgress.speedText}
+            </span>
+          </div>
+          <Progress
+            value={activeProgress.percentage}
+            tone={activeProgress.operation === "RESTORE" ? "restore" : "sync"}
+            label={`Progresso de ${game.name}`}
+          />
+        </div>
+      )}
 
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-vault-border bg-vault-surface/70 px-4 py-2.5">
         <div className="flex items-center gap-2">

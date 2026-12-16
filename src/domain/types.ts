@@ -79,3 +79,19 @@ export interface FeedbackMessage {
   readonly kind: "success" | "error" | "info";
   readonly text: string;
 }
+
+export type SyncProgressOperation = "SYNC" | "RESTORE";
+
+export interface SyncProgressPayload {
+  readonly gameId: string;
+  readonly gameName: string;
+  readonly operation: SyncProgressOperation;
+  readonly percentage: number;
+  readonly transferredBytes: number;
+  readonly totalBytes: number;
+  readonly speedText: string;
+  readonly etaText: string;
+  readonly currentFile: string | null;
+  readonly batchCurrent: number | null;
+  readonly batchTotal: number | null;
+}

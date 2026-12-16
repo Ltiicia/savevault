@@ -11,9 +11,12 @@ import type {
   OperationLogEntry,
   RcloneHealthStatus,
   SteamCoverMatch,
+  SyncProgressPayload,
 } from "@/domain/types";
 
 const STATE_CHANGED_EVENT = "savevault://state-changed";
+const SYNC_PROGRESS_EVENT = "savevault://sync-progress";
+const SYNC_PROGRESS_END_EVENT = "savevault://sync-progress-end";
 
 async function invokeApi<TData>(
   command: string,
@@ -82,6 +85,22 @@ export function subscribeToStateChanges(
 ): Promise<UnlistenFn> {
   return listen(STATE_CHANGED_EVENT, () => {
     onStateChanged();
+  });
+}
+
+export function subscribeToSyncProgress(
+  onProgress: (payload: SyncProgressPayload) => void,
+): Promise<UnlistenFn> {
+  return listen<SyncProgressPayload>(SYNC_PROGRESS_EVENT, (event) => {
+    onProgress(event.payload);
+  });
+}
+
+export function subscribeToSyncProgressEnd(
+  onEnd: () => void,
+): Promise<UnlistenFn> {
+  return listen(SYNC_PROGRESS_END_EVENT, () => {
+    onEnd();
   });
 }
 

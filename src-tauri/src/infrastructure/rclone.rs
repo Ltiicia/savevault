@@ -1,12 +1,22 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
 
 use chrono::{DateTime, Local, Utc};
 use serde::Deserialize;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 use tokio::process::Command;
 
-use crate::domain::models::{GameEntry, RcloneHealthStatus, SyncStatus};
+use crate::domain::models::{
+    GameEntry, RcloneHealthStatus, SyncProgressOperation, SyncProgressPayload, SyncStatus,
+};
 use crate::infrastructure::storage::resolve_local_backup_root;
+
+#[derive(Debug, Clone, Copy)]
+pub struct BatchProgressContext {
+    pub current: usize,
+    pub total: usize,
+}
 
 #[derive(Debug, Deserialize)]
 struct RcloneLsJsonEntry {
@@ -14,6 +24,26 @@ struct RcloneLsJsonEntry {
     mod_time: Option<String>,
     #[serde(rename = "IsDir")]
     is_dir: Option<bool>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RcloneJsonLogLine {
+    stats: Option<RcloneStatsBlock>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RcloneStatsBlock {
+    bytes: Option<u64>,
+    total_bytes: Option<u64>,
+    speed: Option<f64>,
+    eta: Option<f64>,
+    transferring: Option<Vec<RcloneTransferringItem>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RcloneTransferringItem {
+    name: Option<String>,
 }
 
 pub struct RcloneExecutionReport {
@@ -376,7 +406,156 @@ pub async fn check_game_status(game: &GameEntry, remote_base_path: &str) -> Rclo
     }
 }
 
-pub async fn sync_game_to_cloud(game: &GameEntry, remote_base_path: &str) -> RcloneExecutionReport {
+fn format_transfer_speed(bytes_per_second: f64) -> String {
+    if !bytes_per_second.is_finite() || bytes_per_second <= 0.0 {
+        return "0 B/s".to_string();
+    }
+    const KIB: f64 = 1024.0;
+    const MIB: f64 = 1024.0 * 1024.0;
+    const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
+
+    if bytes_per_second >= GIB {
+        return format!("{:.1} GiB/s", bytes_per_second / GIB);
+    }
+    if bytes_per_second >= MIB {
+        return format!("{:.1} MiB/s", bytes_per_second / MIB);
+    }
+    if bytes_per_second >= KIB {
+        return format!("{:.1} KiB/s", bytes_per_second / KIB);
+    }
+    format!("{:.0} B/s", bytes_per_second)
+}
+
+fn format_eta_seconds(eta_seconds: Option<f64>) -> String {
+    let Some(raw_seconds) = eta_seconds else {
+        return "—".to_string();
+    };
+    if !raw_seconds.is_finite() || raw_seconds < 0.0 {
+        return "—".to_string();
+    }
+    let total_seconds = raw_seconds.round() as u64;
+    if total_seconds < 60 {
+        return format!("{total_seconds}s");
+    }
+    let minutes = total_seconds / 60;
+    let remaining_seconds = total_seconds % 60;
+    if minutes < 60 {
+        return format!("{minutes}m {remaining_seconds:02}s");
+    }
+    let hours = minutes / 60;
+    let remaining_minutes = minutes % 60;
+    format!("{hours}h {remaining_minutes:02}m")
+}
+
+fn compute_slot_percentage(
+    slot_index: usize,
+    total_slots: usize,
+    transferred_bytes: u64,
+    total_bytes: u64,
+) -> u8 {
+    if total_slots == 0 {
+        return 100;
+    }
+    let slot_fraction = if total_bytes > 0 {
+        (transferred_bytes as f64 / total_bytes as f64).clamp(0.0, 1.0)
+    } else {
+        0.5
+    };
+    let overall = ((slot_index as f64 + slot_fraction) / total_slots as f64) * 100.0;
+    overall.round().clamp(0.0, 100.0) as u8
+}
+
+fn build_progress_from_stats(
+    game: &GameEntry,
+    operation: SyncProgressOperation,
+    slot_index: usize,
+    total_slots: usize,
+    batch: Option<BatchProgressContext>,
+    stats: RcloneStatsBlock,
+) -> SyncProgressPayload {
+    let transferred_bytes = stats.bytes.unwrap_or(0);
+    let total_bytes = stats.total_bytes.unwrap_or(0);
+    let current_file = stats
+        .transferring
+        .and_then(|items| items.into_iter().next())
+        .and_then(|item| item.name);
+
+    SyncProgressPayload {
+        game_id: game.id.clone(),
+        game_name: game.name.clone(),
+        operation,
+        percentage: compute_slot_percentage(slot_index, total_slots, transferred_bytes, total_bytes),
+        transferred_bytes,
+        total_bytes,
+        speed_text: format_transfer_speed(stats.speed.unwrap_or(0.0)),
+        eta_text: format_eta_seconds(stats.eta),
+        current_file,
+        batch_current: batch.map(|context| context.current),
+        batch_total: batch.map(|context| context.total),
+    }
+}
+
+async fn run_rclone_streaming<F>(
+    arguments: &[String],
+    mut on_stats: F,
+) -> Result<(bool, String, String), String>
+where
+    F: FnMut(RcloneStatsBlock),
+{
+    let mut child = Command::new("rclone")
+        .args(arguments)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("Failed to spawn rclone: {error}"))?;
+
+    let mut stdout_pipe = child
+        .stdout
+        .take()
+        .ok_or_else(|| "Failed to capture rclone stdout".to_string())?;
+    let stderr_pipe = child
+        .stderr
+        .take()
+        .ok_or_else(|| "Failed to capture rclone stderr".to_string())?;
+
+    let read_stdout_future = async {
+        let mut stdout_buffer = String::new();
+        let _ = stdout_pipe.read_to_string(&mut stdout_buffer).await;
+        stdout_buffer
+    };
+
+    let read_stderr_future = async {
+        let mut stderr_lines = Vec::new();
+        let mut reader_lines = BufReader::new(stderr_pipe).lines();
+        while let Ok(Some(line)) = reader_lines.next_line().await {
+            if let Ok(parsed_line) = serde_json::from_str::<RcloneJsonLogLine>(&line) {
+                if let Some(stats_block) = parsed_line.stats {
+                    on_stats(stats_block);
+                }
+            }
+            stderr_lines.push(line);
+        }
+        stderr_lines.join("\n")
+    };
+
+    let (stdout_text, stderr_text) = tokio::join!(read_stdout_future, read_stderr_future);
+    let status = child
+        .wait()
+        .await
+        .map_err(|error| format!("Failed waiting for rclone exit: {error}"))?;
+
+    Ok((status.success(), stdout_text, stderr_text))
+}
+
+pub async fn sync_game_to_cloud<F>(
+    game: &GameEntry,
+    remote_base_path: &str,
+    batch: Option<BatchProgressContext>,
+    mut on_progress: F,
+) -> RcloneExecutionReport
+where
+    F: FnMut(SyncProgressPayload),
+{
     if game.save_paths.is_empty() {
         return RcloneExecutionReport {
             status: SyncStatus::Error,
@@ -386,8 +565,9 @@ pub async fn sync_game_to_cloud(game: &GameEntry, remote_base_path: &str) -> Rcl
         };
     }
 
+    let total_slots = game.save_paths.len();
     let timestamp_label = Local::now().format("%Y-%m-%d_%H-%M").to_string();
-    let mut combined_logs = Vec::with_capacity(game.save_paths.len());
+    let mut combined_logs = Vec::with_capacity(total_slots);
 
     for (index, local_path) in game.save_paths.iter().enumerate() {
         let path_ref = Path::new(local_path);
@@ -400,6 +580,23 @@ pub async fn sync_game_to_cloud(game: &GameEntry, remote_base_path: &str) -> Rcl
                 error_message: Some(message),
             };
         }
+
+        let start_percentage = ((index as f64 / total_slots as f64) * 100.0)
+            .round()
+            .clamp(0.0, 100.0) as u8;
+        on_progress(SyncProgressPayload {
+            game_id: game.id.clone(),
+            game_name: game.name.clone(),
+            operation: SyncProgressOperation::Sync,
+            percentage: start_percentage,
+            transferred_bytes: 0,
+            total_bytes: 0,
+            speed_text: "0 B/s".to_string(),
+            eta_text: "—".to_string(),
+            current_file: None,
+            batch_current: batch.map(|context| context.current),
+            batch_total: batch.map(|context| context.total),
+        });
 
         let remote_slot = build_remote_slot_path(remote_base_path, &game.remote_folder_name, index);
         let backup_slot = build_remote_backup_slot_path(
@@ -415,12 +612,26 @@ pub async fn sync_game_to_cloud(game: &GameEntry, remote_base_path: &str) -> Rcl
             remote_slot.clone(),
             "--update".to_string(),
             format!("--backup-dir={backup_slot}"),
-            "--stats-one-line".to_string(),
+            "--stats".to_string(),
+            "400ms".to_string(),
+            "--use-json-log".to_string(),
             "-v".to_string(),
         ];
 
         let command_string = format!("rclone {}", args.join(" "));
-        let result = run_rclone(&args).await;
+        let result = run_rclone_streaming(&args, |stats| {
+            let payload = build_progress_from_stats(
+                game,
+                SyncProgressOperation::Sync,
+                index,
+                total_slots,
+                batch,
+                stats,
+            );
+            on_progress(payload);
+        })
+        .await;
+
         let Ok((copy_ok, copy_stdout, copy_stderr)) = result else {
             let message = format!("Failed to spawn rclone copy for {local_path}");
             return RcloneExecutionReport {
@@ -444,6 +655,23 @@ pub async fn sync_game_to_cloud(game: &GameEntry, remote_base_path: &str) -> Rcl
                 error_message: Some(format!("rclone copy failed: {}", copy_stderr.trim())),
             };
         }
+
+        let completed_percentage = (((index + 1) as f64 / total_slots as f64) * 100.0)
+            .round()
+            .clamp(0.0, 100.0) as u8;
+        on_progress(SyncProgressPayload {
+            game_id: game.id.clone(),
+            game_name: game.name.clone(),
+            operation: SyncProgressOperation::Sync,
+            percentage: completed_percentage,
+            transferred_bytes: 0,
+            total_bytes: 0,
+            speed_text: "0 B/s".to_string(),
+            eta_text: "0s".to_string(),
+            current_file: None,
+            batch_current: batch.map(|context| context.current),
+            batch_total: batch.map(|context| context.total),
+        });
     }
 
     RcloneExecutionReport {
@@ -451,17 +679,21 @@ pub async fn sync_game_to_cloud(game: &GameEntry, remote_base_path: &str) -> Rcl
         command_summary: format!(
             "rclone copy {} ({} paths, --update --backup-dir)",
             game.remote_folder_name,
-            game.save_paths.len()
+            total_slots
         ),
         output: combined_logs.join("\n\n"),
         error_message: None,
     }
 }
 
-pub async fn restore_game_from_cloud(
+pub async fn restore_game_from_cloud<F>(
     game: &GameEntry,
     remote_base_path: &str,
-) -> RcloneExecutionReport {
+    mut on_progress: F,
+) -> RcloneExecutionReport
+where
+    F: FnMut(SyncProgressPayload),
+{
     if game.save_paths.is_empty() {
         return RcloneExecutionReport {
             status: SyncStatus::Error,
@@ -483,14 +715,32 @@ pub async fn restore_game_from_cloud(
         }
     };
 
+    let total_slots = game.save_paths.len();
     let timestamp_label = Local::now().format("%Y-%m-%d_%H-%M-%S").to_string();
     let game_backup_dir = backup_root
         .join(&game.remote_folder_name)
         .join(&timestamp_label);
 
-    let mut combined_logs = Vec::with_capacity(game.save_paths.len());
+    let mut combined_logs = Vec::with_capacity(total_slots);
 
     for (index, local_path) in game.save_paths.iter().enumerate() {
+        let start_percentage = ((index as f64 / total_slots as f64) * 100.0)
+            .round()
+            .clamp(0.0, 100.0) as u8;
+        on_progress(SyncProgressPayload {
+            game_id: game.id.clone(),
+            game_name: game.name.clone(),
+            operation: SyncProgressOperation::Restore,
+            percentage: start_percentage,
+            transferred_bytes: 0,
+            total_bytes: 0,
+            speed_text: "0 B/s".to_string(),
+            eta_text: "—".to_string(),
+            current_file: Some("Criando backup local de segurança…".to_string()),
+            batch_current: None,
+            batch_total: None,
+        });
+
         let local_dir = PathBuf::from(local_path);
         if local_dir.exists() && local_dir.is_dir() {
             let slot_backup_dir = game_backup_dir.join(format!("path_{index}"));
@@ -541,12 +791,26 @@ pub async fn restore_game_from_cloud(
             "copy".to_string(),
             remote_slot.clone(),
             local_path.to_string(),
-            "--stats-one-line".to_string(),
+            "--stats".to_string(),
+            "400ms".to_string(),
+            "--use-json-log".to_string(),
             "-v".to_string(),
         ];
 
         let command_string = format!("rclone {}", args.join(" "));
-        let result = run_rclone(&args).await;
+        let result = run_rclone_streaming(&args, |stats| {
+            let payload = build_progress_from_stats(
+                game,
+                SyncProgressOperation::Restore,
+                index,
+                total_slots,
+                None,
+                stats,
+            );
+            on_progress(payload);
+        })
+        .await;
+
         let Ok((restore_ok, restore_stdout, restore_stderr)) = result else {
             let message = format!("Failed to spawn rclone restore for {local_path}");
             return RcloneExecutionReport {
@@ -571,6 +835,23 @@ pub async fn restore_game_from_cloud(
                 error_message: Some(format!("rclone restore failed: {}", restore_stderr.trim())),
             };
         }
+
+        let completed_percentage = (((index + 1) as f64 / total_slots as f64) * 100.0)
+            .round()
+            .clamp(0.0, 100.0) as u8;
+        on_progress(SyncProgressPayload {
+            game_id: game.id.clone(),
+            game_name: game.name.clone(),
+            operation: SyncProgressOperation::Restore,
+            percentage: completed_percentage,
+            transferred_bytes: 0,
+            total_bytes: 0,
+            speed_text: "0 B/s".to_string(),
+            eta_text: "0s".to_string(),
+            current_file: None,
+            batch_current: None,
+            batch_total: None,
+        });
     }
 
     RcloneExecutionReport {
@@ -578,7 +859,7 @@ pub async fn restore_game_from_cloud(
         command_summary: format!(
             "rclone copy (restore) {} ({} paths)",
             game.remote_folder_name,
-            game.save_paths.len()
+            total_slots
         ),
         output: combined_logs.join("\n\n"),
         error_message: None,

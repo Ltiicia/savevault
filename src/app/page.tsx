@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, ScanSearch, Search, ShieldCheck, X } from "lucide-react";
+import { CloudDownload, Plus, ScanSearch, Search, ShieldCheck, Upload, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { GameEntry, GameInput } from "@/domain/types";
 import { useSaveVault } from "@/hooks/useSaveVault";
@@ -12,6 +12,7 @@ import { LogsDrawer } from "@/components/LogsDrawer";
 import { LudusaviImportDialog } from "@/components/LudusaviImportDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
 
 type PendingConfirmation =
   | { readonly kind: "restore"; readonly game: GameEntry }
@@ -27,6 +28,7 @@ export default function SaveVaultPage() {
     isCheckingAll,
     isSyncingAll,
     busyGameIds,
+    syncProgress,
     feedback,
     clearFeedback,
     toggleGlobalAutoSync,
@@ -116,6 +118,56 @@ export default function SaveVaultPage() {
         onSyncAllClick={syncAllGames}
         onOpenLogsClick={() => setLogsOpen(true)}
       />
+
+      {syncProgress && (
+        <section
+          aria-live="polite"
+          aria-label="Progresso da operação em andamento"
+          className="border-b border-vault-border bg-vault-surface/90 backdrop-blur-sm"
+        >
+          <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-6 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex min-w-0 items-center gap-2">
+                {syncProgress.operation === "RESTORE" ? (
+                  <CloudDownload className="h-3.5 w-3.5 shrink-0 text-status-cloud" aria-hidden="true" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5 shrink-0 text-status-synced" aria-hidden="true" />
+                )}
+                <span className="font-medium text-vault-ink">
+                  {syncProgress.operation === "RESTORE" ? "Restaurando" : "Sincronizando"}{" "}
+                  {syncProgress.gameName}
+                </span>
+                {syncProgress.batchCurrent !== null && syncProgress.batchTotal !== null && (
+                  <span className="rounded border border-vault-border bg-vault-card px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-vault-muted">
+                    {syncProgress.batchCurrent}/{syncProgress.batchTotal}
+                  </span>
+                )}
+                {syncProgress.currentFile && (
+                  <span
+                    className="hidden min-w-0 truncate font-mono text-vault-subtle sm:inline"
+                    title={syncProgress.currentFile}
+                    translate="no"
+                  >
+                    {syncProgress.currentFile}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-3 font-mono tabular-nums text-vault-muted">
+                <span className="text-vault-ink">{syncProgress.percentage}%</span>
+                <span>{syncProgress.speedText}</span>
+                <span>ETA {syncProgress.etaText}</span>
+              </div>
+            </div>
+
+            <Progress
+              value={syncProgress.percentage}
+              tone={syncProgress.operation === "RESTORE" ? "restore" : "sync"}
+              label={`Progresso de ${syncProgress.gameName}`}
+            />
+          </div>
+        </section>
+      )}
 
       <main
         id="main-content"
@@ -216,6 +268,7 @@ export default function SaveVaultPage() {
                 key={game.id}
                 game={game}
                 isBusy={Boolean(busyGameIds[game.id]) || isCheckingAll || isSyncingAll}
+                activeProgress={syncProgress?.gameId === game.id ? syncProgress : null}
                 onSyncClick={syncGame}
                 onCheckClick={checkGameStatus}
                 onRestoreClick={(selectedGame) =>

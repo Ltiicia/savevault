@@ -5,13 +5,25 @@ use tauri::{AppHandle, Emitter};
 use tauri_plugin_notification::NotificationExt;
 
 use crate::application::state::AppState;
-use crate::domain::models::{GameEntry, OperationLogEntry, SyncStatus};
-use crate::infrastructure::rclone;
+use crate::domain::models::{
+    GameEntry, OperationLogEntry, SyncProgressPayload, SyncStatus,
+};
+use crate::infrastructure::rclone::{self, BatchProgressContext};
 
 const EVENT_STATE_CHANGED: &str = "savevault://state-changed";
+const EVENT_SYNC_PROGRESS: &str = "savevault://sync-progress";
+const EVENT_SYNC_PROGRESS_END: &str = "savevault://sync-progress-end";
 
 pub fn emit_state_changed(app_handle: &AppHandle) {
     let _ = app_handle.emit(EVENT_STATE_CHANGED, ());
+}
+
+pub fn emit_sync_progress(app_handle: &AppHandle, payload: &SyncProgressPayload) {
+    let _ = app_handle.emit(EVENT_SYNC_PROGRESS, payload);
+}
+
+pub fn emit_sync_progress_end(app_handle: &AppHandle) {
+    let _ = app_handle.emit(EVENT_SYNC_PROGRESS_END, ());
 }
 
 fn send_desktop_notification(app_handle: &AppHandle, title: &str, body: &str) {
@@ -118,12 +130,26 @@ pub async fn execute_sync_game(
     game_id: &str,
     from_watcher: bool,
 ) -> Result<GameEntry, String> {
+    execute_sync_game_with_batch(app_handle, state, game_id, from_watcher, None, true).await
+}
+
+async fn execute_sync_game_with_batch(
+    app_handle: &AppHandle,
+    state: &AppState,
+    game_id: &str,
+    from_watcher: bool,
+    batch: Option<BatchProgressContext>,
+    emit_end_event: bool,
+) -> Result<GameEntry, String> {
     if !state.try_start_game_operation(game_id).await {
         return Err("An operation is already running for this game".to_string());
     }
 
-    let outcome = run_sync_game_inner(app_handle, state, game_id, from_watcher).await;
+    let outcome = run_sync_game_inner(app_handle, state, game_id, from_watcher, batch).await;
     state.finish_game_operation(game_id).await;
+    if emit_end_event {
+        emit_sync_progress_end(app_handle);
+    }
     outcome
 }
 
@@ -132,6 +158,7 @@ async fn run_sync_game_inner(
     state: &AppState,
     game_id: &str,
     from_watcher: bool,
+    batch: Option<BatchProgressContext>,
 ) -> Result<GameEntry, String> {
     let config = state.get_config_snapshot().await;
     let target_game = config
@@ -141,7 +168,15 @@ async fn run_sync_game_inner(
         .cloned()
         .ok_or_else(|| "Game not found".to_string())?;
 
-    let report = rclone::sync_game_to_cloud(&target_game, &config.remote_base_path).await;
+    let report = rclone::sync_game_to_cloud(
+        &target_game,
+        &config.remote_base_path,
+        batch,
+        |progress| {
+            emit_sync_progress(app_handle, &progress);
+        },
+    )
+    .await;
     let now_timestamp = Utc::now().to_rfc3339();
     let succeeded = report.status == SyncStatus::Synced;
     let action_label = if from_watcher { "AUTO_SYNC" } else { "SYNC" };
@@ -212,8 +247,16 @@ pub async fn execute_sync_all_games(
     state: &AppState,
 ) -> Result<Vec<GameEntry>, String> {
     let config = state.get_config_snapshot().await;
-    for game in &config.games {
-        let _ = execute_sync_game(app_handle, state, &game.id, false).await;
+    let total_games = config.games.len();
+    for (game_index, game) in config.games.iter().enumerate() {
+        let batch = Some(BatchProgressContext {
+            current: game_index + 1,
+            total: total_games,
+        });
+        let _ = execute_sync_game_with_batch(app_handle, state, &game.id, false, batch, false).await;
+    }
+    if total_games > 0 {
+        emit_sync_progress_end(app_handle);
     }
     let updated_config = state.get_config_snapshot().await;
     Ok(updated_config.games)
@@ -239,6 +282,7 @@ pub async fn execute_restore_game(
     });
 
     state.finish_game_operation(game_id).await;
+    emit_sync_progress_end(app_handle);
     outcome
 }
 
@@ -255,7 +299,14 @@ async fn run_restore_game_inner(
         .cloned()
         .ok_or_else(|| "Game not found".to_string())?;
 
-    let report = rclone::restore_game_from_cloud(&target_game, &config.remote_base_path).await;
+    let report = rclone::restore_game_from_cloud(
+        &target_game,
+        &config.remote_base_path,
+        |progress| {
+            emit_sync_progress(app_handle, &progress);
+        },
+    )
+    .await;
     let now_timestamp = Utc::now().to_rfc3339();
     let succeeded = report.status == SyncStatus::Synced;
 

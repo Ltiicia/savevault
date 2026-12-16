@@ -145,6 +145,29 @@ pub struct SteamCoverMatch {
     pub cover_url: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum SyncProgressOperation {
+    Sync,
+    Restore,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncProgressPayload {
+    pub game_id: String,
+    pub game_name: String,
+    pub operation: SyncProgressOperation,
+    pub percentage: u8,
+    pub transferred_bytes: u64,
+    pub total_bytes: u64,
+    pub speed_text: String,
+    pub eta_text: String,
+    pub current_file: Option<String>,
+    pub batch_current: Option<usize>,
+    pub batch_total: Option<usize>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApiResponse<T> {

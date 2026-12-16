@@ -10,8 +10,14 @@ import type {
   LudusaviScanResult,
   OperationLogEntry,
   RcloneHealthStatus,
+  SyncProgressPayload,
 } from "@/domain/types";
-import { saveVaultApi, subscribeToStateChanges } from "@/services/api";
+import {
+  saveVaultApi,
+  subscribeToStateChanges,
+  subscribeToSyncProgress,
+  subscribeToSyncProgressEnd,
+} from "@/services/api";
 
 const INITIAL_CONFIG: AppConfig = {
   autoSyncEnabled: true,
@@ -34,6 +40,7 @@ export function useSaveVault() {
   const [isCheckingAll, setIsCheckingAll] = useState(false);
   const [isSyncingAll, setIsSyncingAll] = useState(false);
   const [busyGameIds, setBusyGameIds] = useState<Record<string, boolean>>({});
+  const [syncProgress, setSyncProgress] = useState<SyncProgressPayload | null>(null);
   const [feedback, setFeedback] = useState<FeedbackMessage | null>(null);
 
   const showFeedback = useCallback(
@@ -84,13 +91,31 @@ export function useSaveVault() {
 
     void loadInitialState();
 
-    const unlistenPromise = subscribeToStateChanges(() => {
+    const unlistenStatePromise = subscribeToStateChanges(() => {
       void refreshData();
+    });
+
+    const unlistenProgressPromise = subscribeToSyncProgress((payload) => {
+      if (mounted) {
+        setSyncProgress(payload);
+      }
+    });
+
+    const unlistenProgressEndPromise = subscribeToSyncProgressEnd(() => {
+      if (mounted) {
+        setSyncProgress(null);
+      }
     });
 
     return () => {
       mounted = false;
-      void unlistenPromise
+      void unlistenStatePromise
+        .then((unlisten) => unlisten())
+        .catch(() => {});
+      void unlistenProgressPromise
+        .then((unlisten) => unlisten())
+        .catch(() => {});
+      void unlistenProgressEndPromise
         .then((unlisten) => unlisten())
         .catch(() => {});
     };
@@ -293,6 +318,7 @@ export function useSaveVault() {
     isCheckingAll,
     isSyncingAll,
     busyGameIds,
+    syncProgress,
     feedback,
     clearFeedback,
     toggleGlobalAutoSync,

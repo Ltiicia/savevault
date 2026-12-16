@@ -1,5 +1,7 @@
 # SaveVault
 
+🌐 **English** · [Português (BR)](./README.pt-BR.md)
+
 **Local-first desktop folder sync & automated cloud backup manager for Linux and Windows built with Tauri v2, Rust, and Next.js.**
 
 [![Tauri v2](https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://v2.tauri.app/)
